@@ -10,19 +10,19 @@ import re
 
 _NUMBER = r"-?\d[\d,]*(?:\.\d+)?|-?\.\d+"
 _MARKED = [
-    r"(?:final\s+)?answer\s*(?:is)?\s*[:=]?\s*[^\w\n-]*?({num})",
+    r"(?:final\s+)?answer\s*(?:is)?\s*[:=]?\s*[^\w\n-]*?({num})(?:[^\n=]*=\s*[^\w\n-]*?({num}))*",
     r"####\s*[^\w\n-]*?({num})",
     r"\\boxed\{{[^\d\n}}-]*({num})",
 ]
 _MARKED_NUMBER = [re.compile(p.format(num=_NUMBER), re.IGNORECASE) for p in _MARKED]
 _CHOICE = [
-    re.compile(r"(?i:answer|choice|option)\s*(?:is)?\s*[:\s]*[*(\[]*([A-E])\b(?!\s+[a-z])"),
+    re.compile(r"(?i:answer|choice|option)\s*(?:is)?\s*[:\s]*[*(\[]*([A-E])\b"),
     re.compile(r"(?i:answer|choice|option)\s*(?:is)?\s*[:\s]*[*(\[]*([a-e])\W*$", re.MULTILINE),
     re.compile(r"^\W*([A-Ea-e])(?:[).:\]*]|\s*$)", re.MULTILINE),
     re.compile(r"\*\*([A-E])\*\*"),
     re.compile(r"\b([A-E])\)"),
     re.compile(r"\b([B-E])\b"),
-    re.compile(r"\b(A)\b(?!\s+[a-z])"),
+    re.compile(r"(?<=[a-z] )(A)\b"),
     re.compile(r"(?i:answer|choice|option)\s*(?:is)?\s*[:\s]*[*(\[]*([1-5])\b"),
     re.compile(r"^\W*([1-5])(?:[).:\]*]|\s*$)", re.MULTILINE),
 ]
@@ -37,7 +37,9 @@ def extract_number(text: str) -> str | None:
     for pattern in _MARKED_NUMBER:
         found = pattern.findall(text)
         if found:
-            return _clean(found[-1])
+            last = found[-1]
+            # "The answer is 20 - 5 = 15": the result follows the last "=".
+            return _clean(last if isinstance(last, str) else last[1] or last[0])
     found = re.findall(_NUMBER, text)
     return _clean(found[-1]) if found else None
 

@@ -153,13 +153,17 @@ def test_number_in_option_text_does_not_hide_the_letter():
         "$20 - $5 = $15",
         "10 / 3 = 3.33",
         "2 * 3 = 6 + 1 = 7",
+        "- 5 + 5 = 10",
+        "2^3 * 2 = 16",
     ],
 )
 def test_correct_arithmetic_is_not_flagged(text):
     assert check_arithmetic(text)[0]
 
 
-@pytest.mark.parametrize("text", ["12 - 5 = 6", "$20 - $5 = $14", "1,200 + 300 = 1,600"])
+@pytest.mark.parametrize(
+    "text", ["12 - 5 = 6", "So 3 + 4 = 7. 5 + 5 = 11", "$20 - $5 = $14", "1,200 + 300 = 1,600"]
+)
 def test_wrong_arithmetic_is_flagged(text):
     assert not check_arithmetic(text)[0]
 
@@ -183,3 +187,17 @@ def test_thinking_tokens_are_reported_separately(config, monkeypatch):
 
 def test_numbered_reasoning_does_not_hide_the_letter():
     assert score_arc("1. Plants need light.\n2. So it is B", "B") == 1.0
+
+
+def test_answer_line_containing_a_sum():
+    assert score_gsm8k("The answer is 20 - 5 = 15", "15") == 1.0
+
+
+@pytest.mark.parametrize("text", ["The answer is A because it is hot.", "I think A is right"])
+def test_choice_a_in_a_sentence(text):
+    assert score_arc(text, "A") == 1.0
+
+
+@pytest.mark.parametrize("text", ["E) Iron", "3) Iron"])
+def test_verifier_accepts_all_option_labels(text):
+    assert verifier_signal(text, "arc_challenge").score == 0.0

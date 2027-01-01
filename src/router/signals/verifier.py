@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from router.answers import extract_letter
 from router.models import SignalResult
 
 # ---------------------------------------------------------------------------
@@ -28,8 +29,8 @@ def check_format_validity(answer: str, category: str) -> tuple[bool, str]:
         numbers = re.findall(r"-?\d+\.?\d*", answer)
         return (len(numbers) > 0, f"found {len(numbers)} numbers")
     elif category == "arc_challenge":
-        letters = re.findall(r"\b[A-Da-d]\b", answer)
-        return (len(letters) > 0, f"found {len(letters)} letter choices")
+        choice = extract_letter(answer)
+        return (choice is not None, f"found choice {choice}")
     elif category == "mbpp":
         return ("def " in answer or "return" in answer, "has function structure")
     return (True, "no format check")
@@ -38,14 +39,18 @@ def check_format_validity(answer: str, category: str) -> tuple[bool, str]:
 _NUM = r"-?\d+(?:\.\d+)?"
 # One whole "a op b = c" statement. The look-arounds skip fragments of longer
 # sums such as "5 + 3 + 2 = 10" and chains such as "2 * 3 = 6 + 1 = 7".
-_EQUATION = re.compile(rf"(?<![\d.+\-*/=)])({_NUM})([+\-*/])({_NUM})=({_NUM})(?![\d.]*[+\-*/(\d%])")
+_EQUATION = re.compile(
+    rf"(?<![\d.+\-*/=)^])({_NUM})([+\-*/])({_NUM})=({_NUM})(?![\d.]*[+\-*/(\d%])"
+)
 
 
 def check_arithmetic(answer: str) -> tuple[bool, str]:
     """Verify simple inline arithmetic expressions (e.g. ``3 + 4 = 7``)."""
     text = re.sub(r"(?<=\d),(?=\d{3})", "", answer)
     text = text.replace("×", "*").replace("÷", "/").replace("\\times", "*").replace("\\div", "/")
-    text = re.sub(r"[ \t$€£\\]", "", text)
+    text = re.sub(r"[$€£\\]", "", text)
+    text = re.sub(r"^[ \t]*[-*•][ \t]+", "", text, flags=re.MULTILINE)  # list bullets
+    text = re.sub(r"[ \t]*([+\-*/=^%])[ \t]*", r"\1", text)
     for a_str, op, b_str, result_str in _EQUATION.findall(text):
         a, b, result = float(a_str), float(b_str), float(result_str)
         if op == "/" and b == 0:
