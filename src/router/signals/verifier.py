@@ -5,7 +5,7 @@ Runs lightweight *post-hoc* checks on a model's answer:
   - arithmetic consistency (do inline equations check out?)
   - code parseability (does extracted Python parse without syntax errors?)
 
-The fraction of **failed** checks becomes the escalation score.
+Any **failed** check is evidence of a wrong answer, so one failure scores 1.0.
 """
 
 from __future__ import annotations
@@ -35,22 +35,28 @@ def check_format_validity(answer: str, category: str) -> tuple[bool, str]:
     return (True, "no format check")
 
 
+_NUM = r"-?\d+(?:\.\d+)?"
+# One whole "a op b = c" statement. The look-arounds skip fragments of longer
+# sums such as "5 + 3 + 2 = 10" and chains such as "2 * 3 = 6 + 1 = 7".
+_EQUATION = re.compile(rf"(?<![\d.+\-*/=)])({_NUM})([+\-*/])({_NUM})=({_NUM})(?![\d.]*[+\-*/(\d%])")
+
+
 def check_arithmetic(answer: str) -> tuple[bool, str]:
     """Verify simple inline arithmetic expressions (e.g. ``3 + 4 = 7``)."""
-    expressions = re.findall(r"(\d+)\s*([+\-*/])\s*(\d+)\s*=\s*(\d+)", answer)
-    for a_str, op, b_str, result_str in expressions:
-        try:
-            a, b, result = float(a_str), float(b_str), float(result_str)
-            expected = {
-                "+": a + b,
-                "-": a - b,
-                "*": a * b,
-                "/": a / b if b != 0 else float("inf"),
-            }[op]
-            if abs(expected - result) > 0.01:
-                return (False, f"{a_str}{op}{b_str}={result_str} but expected {expected}")
-        except (ValueError, ZeroDivisionError):
-            pass
+    text = re.sub(r"(?<=\d),(?=\d{3})", "", answer)
+    text = text.replace("×", "*").replace("÷", "/").replace("\\times", "*").replace("\\div", "/")
+    text = re.sub(r"[ \t$€£\\]", "", text)
+    for a_str, op, b_str, result_str in _EQUATION.findall(text):
+        a, b, result = float(a_str), float(b_str), float(result_str)
+        if op == "/" and b == 0:
+            continue
+        expected = {"+": a + b, "-": a - b, "*": a * b, "/": a / b if b else 0.0}[op]
+        decimals = len(result_str.partition(".")[2])
+        # Accept a correctly rounded or truncated result.
+        if abs(expected - result) > 10**-decimals:
+            return (False, f"{a_str}{op}{b_str}={result_str} but expected {expected:g}")
+        if decimals == 0 and op != "/" and abs(expected - result) > 0.5:
+            return (False, f"{a_str}{op}{b_str}={result_str} but expected {expected:g}")
     return (True, "arithmetic checks passed")
 
 
@@ -103,7 +109,8 @@ def check_code_executable(code: str, timeout: int = 5) -> tuple[bool, str]:
 def verifier_signal(answer: str, category: str) -> SignalResult:
     """Run all applicable checks and return an escalation score.
 
-    The score equals the fraction of checks that **failed**.
+    The score is 1.0 if any check **failed**, else 0.0. (Averaging over checks would
+    halve the score of an answer that is known to be wrong.)
     """
     checks: list[tuple[bool, str]] = []
 
@@ -122,7 +129,7 @@ def verifier_signal(answer: str, category: str) -> SignalResult:
         return SignalResult(name="verifier", score=0.0, metadata={"checks": []})
 
     failed = sum(1 for passed, _ in checks if not passed)
-    score = failed / len(checks)
+    score = 1.0 if failed else 0.0
 
     return SignalResult(
         name="verifier",

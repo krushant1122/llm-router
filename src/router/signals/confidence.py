@@ -7,9 +7,9 @@ score → should escalate.
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 
+from router.answers import final_answer
 from router.models import ModelResponse, SignalResult
 
 # ---------------------------------------------------------------------------
@@ -17,28 +17,9 @@ from router.models import ModelResponse, SignalResult
 # ---------------------------------------------------------------------------
 
 
-def normalize_answer(text: str) -> str:
-    """Normalize an answer string for exact-match comparison.
-
-    * For numeric answers (e.g. GSM8K) the last number in the text is
-      extracted.
-    * For multiple-choice (e.g. ARC) the last single letter a–d is
-      extracted.
-    * Otherwise the full lowered/stripped text is returned.
-    """
-    text = text.strip().lower()
-
-    # Extract final numeric answer (for math)
-    numbers = re.findall(r"-?\d+(?:\.\d+)?", text)
-    if numbers:
-        return numbers[-1]
-
-    # Extract letter choice (for MC)
-    letters = re.findall(r"\b([a-d])\b", text)
-    if letters:
-        return letters[-1]
-
-    return text
+def normalize_answer(text: str, category: str | None = None) -> str:
+    """Normalize an answer string for exact-match comparison."""
+    return final_answer(text, category)
 
 
 def token_overlap_similarity(a: str, b: str) -> float:
@@ -56,7 +37,11 @@ def token_overlap_similarity(a: str, b: str) -> float:
 # ---------------------------------------------------------------------------
 
 
-def measure_agreement(responses: list[ModelResponse], objective: bool = True) -> float:
+def measure_agreement(
+    responses: list[ModelResponse],
+    objective: bool = True,
+    category: str | None = None,
+) -> float:
     """Measure inter-sample agreement.
 
     Parameters
@@ -75,10 +60,11 @@ def measure_agreement(responses: list[ModelResponse], objective: bool = True) ->
         return 1.0
 
     if objective:
-        normalized = [normalize_answer(r.text) for r in responses]
+        normalized = [normalize_answer(r.text, category) for r in responses]
         counts = Counter(normalized)
         most_common_count = counts.most_common(1)[0][1]
-        return most_common_count / len(normalized)
+        # Rescale so that "every sample differs" is 0, not 1/n.
+        return (most_common_count - 1) / (len(normalized) - 1)
 
     # Pairwise token overlap for subjective / open-ended tasks
     similarities: list[float] = []
@@ -96,13 +82,14 @@ def measure_agreement(responses: list[ModelResponse], objective: bool = True) ->
 def confidence_signal(
     responses: list[ModelResponse],
     objective: bool = True,
+    category: str | None = None,
 ) -> SignalResult:
     """Compute the confidence routing signal.
 
     High agreement → high confidence → *low* need to escalate, so the
     returned score is ``1 - agreement``.
     """
-    agreement = measure_agreement(responses, objective=objective)
+    agreement = measure_agreement(responses, objective=objective, category=category)
 
     # Invert: high agreement ⇒ low escalation score
     score = 1.0 - agreement

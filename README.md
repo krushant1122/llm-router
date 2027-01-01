@@ -101,7 +101,8 @@ python3 -m pip install -e .
 The router CLI exposes commands for dataset construction, difficulty classifier training, benchmarking, and interactive querying:
 
 ### 1. Build Benchmark Datasets
-Constructs seeded splits (dev and test) across GSM8K, ARC-Challenge, MBPP, and synthetic Multi-Part tasks:
+Generates seeded synthetic tasks (dev and test) in the style of GSM8K, ARC-Challenge and MBPP, plus multi-part tasks.
+The real public datasets are not loaded yet, so scores are not comparable with published GSM8K, ARC or MBPP results:
 ```bash
 uv run router data build
 ```
@@ -156,13 +157,13 @@ uv run router report results/eval_YYYYMMDD_HHMMSS
 ## Benchmark Metrics & Accounting
 
 - **Quality Score:**
-  - GSM8K: Exact numerical match.
-  - ARC-Challenge: Multiple choice exact letter match.
-  - MBPP: Python execution in sandboxed subprocess against unit test assertions.
+  - GSM8K-style: Exact numerical match.
+  - ARC-style: Multiple choice exact letter match.
+  - MBPP-style: Python execution in a separate process with a time limit (not a sandbox) against unit test assertions.
   - Multi-Part: Per-sub-question accuracy.
 - **Equivalent Cost (USD):** Computed from Google's published list prices:
-  - `gemini-3.1-pro-preview`: \$1.25 / 1M input tokens, \$10.00 / 1M output tokens, \$3.75 / 1M thinking tokens.
-  - `gemini-3.8-flash`: \$0.10 / 1M input tokens, \$0.40 / 1M output tokens, \$0.25 / 1M thinking tokens.
+  - `gemini-3.1-pro-preview`: \$2.00 / 1M input tokens, \$12.00 / 1M output tokens (thinking included).
+  - `gemini-3.8-flash`: \$1.50 / 1M input tokens, \$7.50 / 1M output tokens (thinking included).
 - **Frontier Token Accounting:** Separate tracking for Input, Candidates Output, and Reasoning/Thinking tokens.
 - **Latency & Memory:** Mean and 95th percentile wall-clock latency; peak resident memory (RSS MB) of the Ollama process sampled via `psutil`.
 

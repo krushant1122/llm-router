@@ -48,6 +48,9 @@ class Router:
         "verifier": 0.3,
     }
 
+    # Signals that escalate on their own when they reach 1.0
+    _DECISIVE = frozenset({"confidence", "verifier"})
+
     def __init__(
         self,
         config: AppConfig,
@@ -83,7 +86,11 @@ class Router:
 
         if "confidence" in self.enabled_signals and local_responses:
             objective = task.category in ("gsm8k", "arc_challenge")
-            signals.append(confidence_signal(local_responses, objective=objective))
+            signals.append(
+                confidence_signal(
+                    local_responses, objective=objective, category=task.category.value
+                )
+            )
 
         if "verifier" in self.enabled_signals and local_responses:
             signals.append(verifier_signal(local_responses[0].text, task.category.value))
@@ -128,9 +135,15 @@ class Router:
         # Cost-aware adjustment: higher λ → prefer local (raise bar)
         effective_threshold = threshold + self.config.router.cost_lambda * 0.2
 
-        escalate = combined > effective_threshold
+        # A failed check, or samples that all disagree, is direct evidence that the
+        # local answer is wrong. The weighted average alone would hide it: no single
+        # signal weighs enough to cross the threshold by itself.
+        decisive = [s.name for s in signals if s.name in self._DECISIVE and s.score >= 1.0]
+        escalate = bool(decisive) or combined > effective_threshold
 
         reason = f"combined={combined:.3f} vs threshold={effective_threshold:.3f}"
+        if decisive:
+            reason += f", decisive: {', '.join(decisive)}"
         decision = RoutingDecision(
             escalate=escalate,
             signals=signals,
