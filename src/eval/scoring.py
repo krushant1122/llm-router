@@ -3,7 +3,7 @@
 Supports:
 - GSM8K: exact numeric matching (extracts last number)
 - ARC-Challenge: multiple choice letter matching (A/B/C/D)
-- MBPP: Python execution in a sandboxed subprocess with timeout against unit test asserts
+- MBPP: Python execution in a separate process with timeout (not a sandbox) against unit test asserts
 - Multi-Part: per-sub-question exact match / containment accuracy
 """
 
@@ -15,32 +15,10 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from router.answers import extract_letter, extract_number
 from router.models import Task, TaskCategory
 
 logger = logging.getLogger(__name__)
-
-
-def extract_number(text: str) -> str | None:
-    """Extract the last integer or decimal from a string."""
-    clean = text.replace(",", "")
-    numbers = re.findall(r"-?\d+(?:\.\d+)?", clean)
-    return numbers[-1] if numbers else None
-
-
-def extract_letter(text: str) -> str | None:
-    """Extract a single-letter choice from text."""
-    # Look for patterns like "Answer: B", "(B)", "**B**", or standalone "B"
-    patterns = [
-        r"(?:answer|choice)\s*(?:is)?\s*[:\s]*\(?([A-Da-d])\)?",
-        r"\*\*([A-Da-d])\*\*",
-        r"\b([A-Da-d])\)",
-        r"\b([A-Da-d])\b",
-    ]
-    for pat in patterns:
-        matches = re.findall(pat, text)
-        if matches:
-            return matches[-1].upper()
-    return None
 
 
 def score_gsm8k(answer: str, reference: str) -> float:
@@ -58,7 +36,7 @@ def score_gsm8k(answer: str, reference: str) -> float:
 def score_arc(answer: str, reference: str) -> float:
     """Score multiple choice responses against reference letter."""
     pred = extract_letter(answer)
-    ref = extract_letter(reference) or reference.strip().upper()
+    ref = reference.strip().upper()
     if pred is None or not ref:
         return 0.0
     return 1.0 if pred == ref else 0.0

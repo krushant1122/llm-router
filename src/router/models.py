@@ -183,8 +183,9 @@ class CacheKey(BaseModel):
     prompt: str
     temperature: float = 0.0
     max_tokens: int = 0
+    sample: int = 0
 
     def to_hash(self) -> str:
         """Return a short SHA-256 hex digest for this cache key."""
-        content = f"{self.model}|{self.prompt}|{self.temperature}|{self.max_tokens}"
+        content = f"{self.model}|{self.prompt}|{self.temperature}|{self.max_tokens}|{self.sample}"
         return hashlib.sha256(content.encode()).hexdigest()[:16]

@@ -1,4 +1,6 @@
-"""Dataset construction for GSM8K, ARC-Challenge, MBPP, and synthetic multi-part tasks.
+"""Synthetic tasks in the style of GSM8K, ARC-Challenge and MBPP, plus multi-part tasks.
+
+The questions are generated here. The real public datasets are not loaded.
 
 Generates a seeded, reproducible benchmark split (dev and test) and saves it
 as JSONL under data/. Also provides a self-contained 10-task offline fixture
@@ -241,17 +243,17 @@ def _synthetic_multipart_tasks(n: int, seed: int, split: str) -> list[Task]:
 
 
 def build_gsm8k_tasks(n: int, seed: int, split: str = "test") -> list[Task]:
-    """Build GSM8K tasks. Uses synthetic fallback when offline."""
+    """Build synthetic GSM8K-style tasks."""
     return _synthetic_math_tasks(n, seed, split)
 
 
 def build_arc_tasks(n: int, seed: int, split: str = "test") -> list[Task]:
-    """Build ARC-Challenge tasks. Uses synthetic fallback when offline."""
+    """Build synthetic ARC-style tasks."""
     return _synthetic_arc_tasks(n, seed, split)
 
 
 def build_mbpp_tasks(n: int, seed: int, split: str = "test") -> list[Task]:
-    """Build MBPP tasks with test cases."""
+    """Build synthetic MBPP-style tasks with test cases."""
     return _synthetic_mbpp_tasks(n, seed, split)
 
 

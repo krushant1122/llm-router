@@ -84,7 +84,6 @@ class LocalOnlySystem(BaseSystem):
             model=self.local.model_name,
             prompt=task.prompt,
             temperature=0.0,
-            max_tokens=2048,
         )
 
         resp = self.cache.get(cache_key)
@@ -146,7 +145,6 @@ class FrontierOnlySystem(BaseSystem):
             model=self.frontier.model_name,
             prompt=task.prompt,
             temperature=0.0,
-            max_tokens=4096,
         )
 
         resp = self.cache.get(cache_key)
@@ -330,21 +328,16 @@ class ProposedSystem(BaseSystem):
             model=self.local.model_name,
             prompt=task.prompt,
             temperature=temp,
-            max_tokens=k,
         )
 
-        local_responses: list[ModelResponse] = []
-        cached_resp = self.cache.get(local_cache_key)
-        if cached_resp is not None:
-            local_responses = [cached_resp]
-        else:
+        local_responses = self.cache.get_all(local_cache_key, k)
+        if local_responses is None:
             local_responses = self.local.generate(
                 task.prompt,
                 temperature=temp,
                 n=k,
             )
-            if local_responses:
-                self.cache.put(local_cache_key, local_responses[0])
+            self.cache.put_all(local_cache_key, local_responses)
 
         total_local_tokens = sum(r.input_tokens + r.output_tokens for r in local_responses)
 
@@ -366,7 +359,10 @@ class ProposedSystem(BaseSystem):
             # ESCALATE: check decomposition if enabled
             if self.enable_decomposition:
                 decomp_answer, meta = self.decomposer.solve_with_decomposition(task)
-                if meta.get("decomposed", False) and decomp_answer:
+                total_local_tokens += meta.get("local_tokens_from_decomposition", 0)
+                # If no sub-task reached the frontier, this is just another local answer
+                # to a prompt we already decided not to trust locally: ask the frontier.
+                if meta.get("frontier_sub_tasks", 0) and decomp_answer:
                     answer = decomp_answer
                     decomp_raw = meta.get("decomposition")
                     if isinstance(decomp_raw, dict):
@@ -375,7 +371,6 @@ class ProposedSystem(BaseSystem):
                         decomp_result = decomp_raw
                     else:
                         decomp_result = None
-                    total_local_tokens += meta.get("local_tokens_from_decomposition", 0)
                     total_front_in += meta.get("frontier_tokens_from_decomposition", 0) // 2
                     total_front_out += meta.get("frontier_tokens_from_decomposition", 0) // 2
                     # Compute equivalent cost

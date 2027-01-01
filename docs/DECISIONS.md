@@ -17,13 +17,13 @@ This document records all architectural choices, assumptions, and design default
 - **Provider-Agnostic Interface:** All frontier providers implement `FrontierClient` (`router.clients.base`). Swapping Gemini for Anthropic or OpenAI requires implementing a single class.
 - **Token Accounting:**
   - Input tokens = `usage_metadata.prompt_token_count`
-  - Output tokens = `usage_metadata.candidates_token_count + (usage_metadata.thoughts_token_count or 0)`
-  - Thinking/reasoning tokens are logged and tracked as a distinct metric column.
+  - Output tokens = `usage_metadata.candidates_token_count`
+  - Thinking tokens = `usage_metadata.thoughts_token_count`, tracked separately and added once to totals.
 - **Equivalent Cost Metric:**
-  - Actual expenditure is $0 (free tier).
+  - `gemini-3.1-pro-preview` has no free tier, so runs that use it are billed.
   - Financial metric reported across all tables and charts is **Equivalent Cost (USD)**, calculated from Google's published list prices:
-    - `gemini-3.1-pro-preview`: \$1.25 / 1M input tokens, \$10.00 / 1M output tokens, \$3.75 / 1M thinking tokens.
-    - `gemini-3.8-flash`: \$0.10 / 1M input tokens, \$0.40 / 1M output tokens, \$0.25 / 1M thinking tokens.
+    - `gemini-3.1-pro-preview`: \$2.00 / 1M input tokens, \$12.00 / 1M output tokens (thinking included).
+    - `gemini-3.8-flash`: \$1.50 / 1M input tokens, \$7.50 / 1M output tokens (thinking included).
 - **Rate-Limiting & Budget Control:**
   - Client-side rate limiter enforces max 10 requests per minute with sliding-window sleep backpressure.
   - Exponential backoff with random jitter (0.5x to 1.5x) on HTTP 429 and 5xx errors.
@@ -43,6 +43,7 @@ This document records all architectural choices, assumptions, and design default
   - Difficulty signal weight: `0.3`
   - Confidence (self-consistency) signal weight: `0.4`
   - Verifier signal weight: `0.3`
+- **Decisive Signals:** A failed verifier check, or local samples that all disagree, escalates on its own. The weighted average cannot do this, because no single weight reaches the threshold.
 - **Cost-Aware Hurdle (`cost_lambda`):**
   - The escalation threshold is adjusted as `effective_threshold = threshold + (cost_lambda * 0.2)`.
   - Increasing $\lambda$ elevates the difficulty/uncertainty hurdle required to trigger a frontier call, strictly prioritizing local execution.
@@ -59,4 +60,4 @@ This document records all architectural choices, assumptions, and design default
 ## 6. Evaluation Datasets & Synthetic Offline Mode
 - **Split Distribution:** 30% dev split (for difficulty classifier training and parameter tuning), 70% test split (strictly held out for evaluation reporting).
 - **Default Sample Count:** 30 tasks per category (120 total), calibrated to complete comfortably within free-tier rate limits.
-- **Offline Determinism:** If HuggingFace datasets are unreachable or network access is restricted, the data generator creates synthetic benchmark tasks mirroring GSM8K math, ARC reasoning, MBPP coding, and multi-part queries. A 10-task offline fixture suite is included for zero-dependency test execution.
+- **Offline Determinism:** The data generator always creates synthetic tasks mirroring GSM8K math, ARC reasoning, MBPP coding, and multi-part queries. The real datasets are not loaded yet. A 10-task offline fixture suite is included for zero-dependency test execution.

@@ -54,14 +54,31 @@ class ResponseCache:
     def put(self, key: CacheKey, response: ModelResponse) -> None:
         """Store a response in the cache.
 
-        Overwrites any existing entry for the same key.
+        Overwrites any existing entry for the same key. Failed calls are not
+        stored, so a resumed run asks again instead of replaying the error.
 
         Args:
             key: The cache key identifying this request.
             response: The model response to cache.
         """
+        if response.text.startswith("ERROR:") or response.metadata.get("error"):
+            return
         path = self._key_path(key)
         path.write_text(response.model_dump_json(indent=2), encoding="utf-8")
+
+    def get_all(self, key: CacheKey, n: int) -> list[ModelResponse] | None:
+        """Retrieve all ``n`` cached samples for a key, or ``None`` if any is missing."""
+        samples = [self.get(self._sample_key(key, i)) for i in range(n)]
+        return None if any(s is None for s in samples) else samples  # type: ignore[return-value]
+
+    def put_all(self, key: CacheKey, responses: list[ModelResponse]) -> None:
+        """Store several samples of the same prompt."""
+        for i, response in enumerate(responses):
+            self.put(self._sample_key(key, i), response)
+
+    @staticmethod
+    def _sample_key(key: CacheKey, index: int) -> CacheKey:
+        return key.model_copy(update={"sample": index})
 
     def has(self, key: CacheKey) -> bool:
         """Check whether a cache entry exists for the given key.

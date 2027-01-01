@@ -90,7 +90,7 @@ class GeminiFrontierClient(FrontierClient):
                 pricing.thinking_per_1m / 1_000_000,
             )
         # Default fallback pricing if model not in pricing table
-        return (1.25 / 1_000_000, 10.0 / 1_000_000, 3.75 / 1_000_000)
+        return (2.0 / 1_000_000, 12.0 / 1_000_000, 12.0 / 1_000_000)
 
     def generate(
         self,
@@ -209,7 +209,7 @@ class GeminiFrontierClient(FrontierClient):
         input_tokens: int = getattr(usage, "prompt_token_count", 0) or 0
         candidates_tokens: int = getattr(usage, "candidates_token_count", 0) or 0
         thinking_tokens: int = getattr(usage, "thoughts_token_count", 0) or 0
-        output_tokens: int = candidates_tokens + thinking_tokens
+        output_tokens: int = candidates_tokens  # thinking is reported separately
 
         # Compute equivalent cost
         in_p, out_p, think_p = self._get_pricing(self._active_model)

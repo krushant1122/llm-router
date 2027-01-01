@@ -14,7 +14,7 @@ local:
 # --- Frontier model (Gemini) ------------------------------------------------
 frontier:
   provider: "gemini"
-  primary: "gemini-3.1-pro-preview"      # strongest Pro on free tier
+  primary: "gemini-3.1-pro-preview"      # paid only, no free tier
   fallback: "gemini-3.8-flash"           # fallback if quota/not-found
   api_key_env: "GEMINI_API_KEY"
 
@@ -22,13 +22,13 @@ frontier:
 pricing:
   models:
     gemini-3.1-pro-preview:
-      input_per_1m: 1.25
-      output_per_1m: 10.0
-      thinking_per_1m: 3.75
+      input_per_1m: 2.00
+      output_per_1m: 12.0
+      thinking_per_1m: 12.0
     gemini-3.8-flash:
-      input_per_1m: 0.10
-      output_per_1m: 0.40
-      thinking_per_1m: 0.25
+      input_per_1m: 1.50
+      output_per_1m: 7.50
+      thinking_per_1m: 7.50
 
 # --- Rate limiting -----------------------------------------------------------
 rate_limit:

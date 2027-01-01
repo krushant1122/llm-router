@@ -29,7 +29,7 @@ class FrontierModelConfig(BaseModel):
     """Configuration for frontier (cloud) models."""
 
     provider: str = "gemini"
-    primary: str = "gemini-3.1-pro-preview"  # strongest Pro on free tier
+    primary: str = "gemini-3.1-pro-preview"  # paid only, no free tier
     fallback: str = "gemini-3.8-flash"  # fallback if quota/not-found
     api_key_env: str = "GEMINI_API_KEY"
 
@@ -48,14 +48,14 @@ class PricingConfig(BaseModel):
     models: dict[str, ModelPricing] = Field(
         default_factory=lambda: {
             "gemini-3.1-pro-preview": ModelPricing(
-                input_per_1m=1.25,
-                output_per_1m=10.0,
-                thinking_per_1m=3.75,
+                input_per_1m=2.00,
+                output_per_1m=12.0,
+                thinking_per_1m=12.0,
             ),
             "gemini-3.8-flash": ModelPricing(
-                input_per_1m=0.10,
-                output_per_1m=0.40,
-                thinking_per_1m=0.25,
+                input_per_1m=1.50,
+                output_per_1m=7.50,
+                thinking_per_1m=7.50,
             ),
         }
     )

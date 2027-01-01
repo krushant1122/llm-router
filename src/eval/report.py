@@ -23,9 +23,8 @@ def generate_report(metrics_list: list[SystemMetrics], output_dir: Path) -> str:
     lines: list[str] = [
         "# Evaluation Results: Adaptive Local-First LLM Router",
         "",
-        "> **Note on Equivalent Cost:** The frontier model (Gemini) is evaluated on the free tier ($0 actual spend).",
-        "> To benchmark economic feasibility, **Equivalent Cost** is computed from Google's published list prices",
-        "> for the corresponding models.",
+        "> **Note on Equivalent Cost:** **Equivalent Cost** is computed from the list prices in `config.yaml`,",
+        "> not from a bill. Benchmark questions are synthetic unless stated otherwise.",
         "",
         "## Overall Comparison",
         "",
@@ -72,17 +71,6 @@ def generate_report(metrics_list: list[SystemMetrics], output_dir: Path) -> str:
                 "",
             ]
         )
-
-    lines.extend(
-        [
-            "## Observations & Key Findings",
-            "",
-            "1. **Frontier Token Savings:** The proposed router minimizes invocation of the frontier model by resolving high-confidence, low-complexity queries locally.",
-            "2. **Decomposition Efficiency:** For tasks with mixed difficulty, prompt decomposition isolates hard sub-questions so that only the necessary fragments consume frontier tokens.",
-            "3. **Local Latency & Memory Footprint:** Running a small quantized local model keeps memory within the 8GB unified RAM envelope on Apple Silicon.",
-            "",
-        ]
-    )
 
     content = "\n".join(lines)
     report_file = output_dir / "results.md"
