@@ -193,7 +193,10 @@ def test_answer_line_containing_a_sum():
     assert score_gsm8k("The answer is 20 - 5 = 15", "15") == 1.0
 
 
-@pytest.mark.parametrize("text", ["The answer is A because it is hot.", "I think A is right"])
+@pytest.mark.parametrize(
+    "text",
+    ["The answer is A because it is hot.", "I think A is right", "A (the heart)", "A, the heart"],
+)
 def test_choice_a_in_a_sentence(text):
     assert score_arc(text, "A") == 1.0
 

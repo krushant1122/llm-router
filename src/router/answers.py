@@ -22,7 +22,7 @@ _CHOICE = [
     re.compile(r"\*\*([A-E])\*\*"),
     re.compile(r"\b([A-E])\)"),
     re.compile(r"\b([B-E])\b"),
-    re.compile(r"(?<=[a-z] )(A)\b"),
+    re.compile(r"((?<=[a-z] )A\b|\bA\b(?!\s+[a-z]))"),
     re.compile(r"(?i:answer|choice|option)\s*(?:is)?\s*[:\s]*[*(\[]*([1-5])\b"),
     re.compile(r"^\W*([1-5])(?:[).:\]*]|\s*$)", re.MULTILINE),
 ]
